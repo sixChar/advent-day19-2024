@@ -36,14 +36,13 @@ input.on('error', (err) => {
 });
 
 
-
-
 const rl = readline.createInterface({
     input,
     crlfDelay: Infinity
 });
 
 
+// Tree holding valid words to use
 let tree;
 let longestWord = 0;
 
@@ -56,10 +55,14 @@ let numWays = 0n;
 let firstLine = true;
 rl.on('line', (line)=> {
     if (firstLine) {
-        // read in words and build tree (could just build a hashmap/set but then you need to take lots of substrings when processing)
+
+///--- BEGIN buildTree ---///
+        // read in words and build tree (could just build a hashmap/set but then you need to take lots of substrings when processing and can't exit early. That was my first solution.)
         const words = line.trim().split(", ");
 
-        // I would follow whatever code style recs there are
+        // Each node in tree represents a word (valid or not) and holds an index to the node for every possible next word given the allowed characters. 
+        // If a next word is never seen, the index is 0 to indicate no further words.
+        // Also holds a bool as to whether that node's word exists in the list of valid words.
         tree = [{"exists": false, "children": new Uint32Array(NUM_CHARS)}];
         for (let i = 0; i < words.length; i++) {
             const word = words[i];
@@ -70,6 +73,7 @@ rl.on('line', (line)=> {
 
             let curr = 0;
             for (let ch = 0; ch < word.length; ch++) {
+                // Lookup the child index based on the char basically converts 'w' to 0 for the first node, 'b' to 1 for the second, etc. 
                 let childIdx = CH_IDX[word[ch].charCodeAt()];
                 let child = tree[curr].children[childIdx];
 
@@ -84,33 +88,40 @@ rl.on('line', (line)=> {
             tree[curr].exists = true;
         }
 
-        // Could copy tree as a fixed Uint32Array (or overallocated and built in place) for better 
-        // caching but the tree should mostly fit in the cache with the input.
-        
+        // Could copy tree as a fixed Uint32Array (or overallocate and build it in place) for maybe better performance
+        // (e.g. caching) but the tree should mostly fit in the cache with the input.
+
+///--- END buildTree ---///
+
         firstLine = false;
+
     } else {
         line=line.trim();
+        // Skip empty line.
         if (line == '') {
             return;
         }
-        // count ways
+
+
+///--- BEGIN countWays ---///
         const lineLen = line.length;
         if (lineLen+1 > counts.length) {
-            // If we do go over, set count size to double largest line seen yet
+            // If line is longer than counts buffer, set count size to double largest line seen yet
             // counts is overwritten every iter so no need to worry about copying
             counts = new BigUint64Array(2 * (lineLen+1));
         }
 
-        // one way to make an empty string
+        // the number of ways to make an empty string (1)
         counts[lineLen] = 1n;
 
         // Iterate from back
         for (let i=lineLen-1; i >= 0; i--) {
+            // Only need to check as long as the longest word
             const checkEnd = Math.min(i + longestWord, lineLen); 
 
-            // Get first character's node in tree
             let currNode = 0;
 
+            // the ways of completing the string starting at i with the given words
             counts[i] = 0n;
             
             // j <= checkEnd b/c j has to go past the end of the line by 1 to count whole words
@@ -138,6 +149,7 @@ rl.on('line', (line)=> {
             numCanMake++;
             numWays += counts[0];
         }
+///--- BEGIN countWays ---///
     }
 });
 
